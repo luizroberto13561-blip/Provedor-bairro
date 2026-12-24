@@ -325,7 +325,8 @@ function settings(msg){const o=(k,list)=>`<select id="s_${k}">${list.map(([v,t])
  open(head("⚙️ Configurações")+`<label class="cfg">Qualidade gráfica ${o("q",[["baixa","Baixa"],["media","Média"],["alta","Alta"]])}</label><label class="cfg">Volume ${o("vol",[[0,"Mudo"],[.3,"Baixo"],[.6,"Médio"],[1,"Alto"]])}</label><label class="cfg">Sensibilidade da câmera ${o("sens",[[.6,"Baixa"],[1,"Normal"],[1.6,"Alta"]])}</label><label class="cfg">Velocidade do relógio ${o("day",[[2,"Lenta"],[4,"Normal"],[8,"Rápida"]])}</label><label class="cfg">Escada ${o("ladder",[["facil","Fácil"],["real","Realista"]])}</label>
  <label class="cfg">Salvamento automático ${o("auto",[[true,"Ligado"],[false,"Desligado"]])}</label><label class="cfg">Salvar a cada ${o("every",[[30,"30 segundos"],[60,"1 minuto"],[180,"3 minutos"]])}</label>
  <h2 style="margin-top:12px">Salvamento manual</h2>${[1,2,3].map(i=>{const v=rd("isp1_s"+i);return`<div class="item"><div>Espaço ${i}<div class="mute">${v?`Dia ${v.S.day} · ${money(v.S.cash)} · ${new Date(v.t).toLocaleString("pt-BR")}`:"Vazio"}</div></div><span><button data-sv="${i}">Salvar</button> <button data-ld="${i}" ${v?"":"disabled"}>Carregar</button></span></div>`}).join("")}
- <p class="ok" aria-live="polite">${msg||""}</p><p class="mute">Os dados ficam só neste navegador.</p><div class="row"><button class="p" id="bug">🐞 Relatar falha ou ideia</button><button id="rs">Novo jogo</button></div>`);
+ <p class="ok" aria-live="polite">${msg||""}</p><p class="mute">Os dados ficam só neste navegador.</p><div class="row"><button class="p" id="bug">🐞 Relatar falha ou ideia</button><button id="rs">Novo jogo</button><button id="md">Meus dados</button></div>`);
+ on("md",()=>register(close));
  on("bug",bugForm);
  on("x",close);
  ["q","vol","sens","day","ladder","auto","every"].forEach(k=>$("s_"+k).onchange=e=>{const v=e.target.value;cfg[k]=k==="auto"?v==="true":["q","ladder"].includes(k)?v:+v;wr("isp1cfg",cfg);if(k==="q")quality();if(k==="auto"&&cfg.auto)save()});
@@ -337,6 +338,20 @@ function bugForm(){open(head("🐞 Relatar falha ou ideia")+`<p class="mute">Con
  on("x",close);on("bs",async()=>{const t=$("bx").value.trim();if(t.length<10)return $("bm").textContent="Escreva um pouco mais (mínimo de 10 letras).";$("bs").disabled=true;$("bm").textContent="Enviando…";
   try{const res=await fetch("/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({"form-name":"bugs",tipo:$("bt").value,relato:t,tecnico:`dia ${S.day} | clientes ${S.clients.length} | ${innerWidth}x${innerHeight} | ${navigator.userAgent} | ${lastErr}`})});if(!res.ok)throw 0;$("bm").textContent="Enviado. Obrigado!";$("bx").value=""}
   catch(e){$("bm").textContent="Não foi possível enviar daqui. Seu texto continua na caixa; tente pelo site do jogo.";$("bs").disabled=false}})}
+let ses=null;
+function sendSes(beacon){if(!ses)return;const seg=(ses.acc+(ses.from?Date.now()-ses.from:0))/1000|0,body=JSON.stringify({consentimento:true,nome:ses.nome,email:ses.email,inicio:ses.inicio,segundos:beacon?Math.max(1,seg):0,id:ses.id});
+ if(beacon){if(ses.id)fetch("/api/sessao",{method:"POST",body,keepalive:true}).catch(()=>{});return}
+ const cur=ses;fetch("/api/sessao",{method:"POST",body}).then(x=>x.ok?x.json():null).then(j=>{if(j)cur.id=j.id}).catch(()=>{})}
+function startSes(u){ses={nome:u.nome,email:u.email,inicio:Date.now(),acc:0,from:Date.now(),id:null};sendSes()}
+document.addEventListener("visibilitychange",()=>{if(!ses)return;if(document.hidden){if(ses.from){ses.acc+=Date.now()-ses.from;ses.from=0;sendSes(true)}}else if(!ses.from)ses.from=Date.now()});
+function register(after){const u=rd("isp1reg")||{};
+ open(`<h2>Quer registrar sua presença?</h2><p class="mute">Opcional. Se você autorizar, a Pixel Studio recebe no Discord dela seu nome, e-mail, data, horário de entrada e tempo de jogo, para saber quem está jogando. Para apagar, peça em ⚙️ › Relatar falha ou ideia. Só para maiores de 18 anos.</p>
+ <div class="row"><input id="un" placeholder="Seu nome" maxlength="60" autocomplete="name" style="flex:1" aria-label="Nome"><input id="ue" type="email" placeholder="Seu e-mail" maxlength="120" autocomplete="email" style="flex:1" aria-label="E-mail"></div>
+ <label class="row"><input type="checkbox" id="uc"> Tenho 18 anos ou mais e autorizo o envio desses dados.</label><p id="um" class="bad" aria-live="polite"></p><div class="row"><button class="p" id="uy">Registrar e jogar</button><button id="un0">Jogar sem informar</button></div>`);
+ $("un").value=u.nome||"";$("ue").value=u.email||"";
+ on("uy",()=>{const nome=$("un").value.trim(),email=$("ue").value.trim();if(!nome||!/^\S+@\S+\.\S{2,}$/.test(email))return $("um").textContent="Preencha nome e um e-mail válido.";if(!$("uc").checked)return $("um").textContent="Marque a autorização ou jogue sem informar.";
+  const d={ok:true,nome,email};wr("isp1reg",d);if(!ses)startSes(d);after()});
+ on("un0",()=>{wr("isp1reg",{ok:false});ses=null;after()})}
 function buyCar(k){if(S.fleet.length>=SPOTS.length)return toast("Garagem cheia.");if(S.cash<VEH[k].c)return toast("Caixa insuficiente.");spend(VEH[k].c,VEH[k].n);S.fleet.push({type:k,fuel:100});const i=S.fleet.length-1,pos=cars.map(c=>[c.position.x,c.position.z,c.rotation.y]);refreshFleet();pos.forEach((p,j)=>{cars[j].position.set(p[0],0,p[1]);cars[j].rotation.y=p[2]});save();
  open(head("Veículo novo")+`<p><b>${VEH[k].n}</b> está na sede.</p>${role("tec")?`<p>Como o ${tecName()} vai trabalhar?</p><div class="row"><button class="p" id="mw">Fica comigo e ajuda</button><button id="ms">Sozinho neste veículo</button></div>`:`<p class="mute">Contrate um técnico em Equipe. Depois escolha em Frota se ele anda com você ou sozinho.</p><button class="p" id="ok">Entendi</button>`}`);
  on("x",close);on("ok",close);on("mw",()=>{setMode("with");close()});on("ms",()=>{if(setMode("solo",i))close()})}
@@ -552,8 +567,9 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  render(dt);requestAnimationFrame(loop)}
 refreshCtos();quality();requestAnimationFrame(loop);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)save()});
-if(isNew){open(`<h1>Provedor de Bairro</h1><p>Contrate um técnico em Equipe para ter um ajudante. Você tem R$ 5.000, uma van, uma sede alugada e 3 clientes. Chegue a 28.</p><p><b>Celular:</b> joystick para andar ou dirigir, arraste a tela para girar a câmera.<br><b>Teclado:</b> WASD, F (van), E (ação), V (câmera), C (celular).</p><p>Comece assim: marque um pedido em Celular › Ordens, entre na van e siga a coluna amarela. Desça em frente à porta.</p><button class="p" id="ok">Começar</button>`);on("ok",close);
- for(let i=0;i<40&&!S.orders.length;i++)newOrder()}
+function welcome(){close();if(isNew){open(`<h1>Provedor de Bairro</h1><p>Contrate um técnico em Equipe para ter um ajudante. Você tem R$ 5.000, uma van, uma sede alugada e 3 clientes. Chegue a 28.</p><p><b>Celular:</b> joystick para andar ou dirigir, arraste a tela para girar a câmera.<br><b>Teclado:</b> WASD, F (van), E (ação), V (câmera), C (celular).</p><p>Comece assim: marque um pedido em Celular › Ordens, entre na van e siga a coluna amarela. Desça em frente à porta.</p><button class="p" id="ok">Começar</button>`);on("ok",close);
+ for(let i=0;i<40&&!S.orders.length;i++)newOrder()}}
+{const u=rd("isp1reg");if(u&&u.ok){startSes(u);welcome()}else if(u)welcome();else register(welcome)}
 </script>
 
 </html>
