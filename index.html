@@ -21,7 +21,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #top .box{padding:4px 9px;font-weight:600}
 #mini{position:absolute;right:8px;top:78px;width:112px;height:112px;border-radius:12px;border:1px solid var(--line)}
 #obj{position:absolute;left:8px;top:78px;max-width:calc(100% - 145px);padding:7px 10px}
-#toast{position:absolute;left:50%;bottom:250px;transform:translateX(-50%);width:min(340px,92%);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+#toast{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);width:min(340px,92%);display:flex;flex-direction:column;gap:5px;pointer-events:none}
 #toast div{padding:7px 11px;text-align:center}
 #joy{position:absolute;left:18px;bottom:20px;width:116px;height:116px;border-radius:50%;background:#ffffff1c;border:1px solid #ffffff55}
 #knob{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:#ffffffaa}
@@ -42,14 +42,23 @@ input,select{font:inherit;background:#0d1620;color:var(--fg);border:1px solid va
 #saved{position:absolute;right:10px;top:196px;font-size:12px;padding:3px 8px;pointer-events:none}
 #climb .row button{flex:1}
 label.cfg{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+#hud{position:absolute;left:8px;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#hud #top{position:static}
+#hud #acts{position:static;flex-direction:row;flex-wrap:wrap;max-width:none;gap:5px;align-items:center}
+#hud #acts button{pointer-events:auto;font-size:12px;padding:5px 9px;border-radius:8px;min-height:32px}
+#row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#hud #obj{position:static;max-width:none;min-width:0}
+#hud #mini{position:static;width:96px;height:96px;flex:none;margin-left:auto}
+#saved{top:auto!important;bottom:8px;right:8px}
 </style>
 <div id="game">
-<div id="top"></div>
+<div id="hud"><div id="top"></div>
+<div id="acts"><button id="bAct" class="p" hidden></button><button id="bCar">Entrar no veículo</button><button id="bCam">Câmera</button><button id="bPhone">📱 Celular</button><button id="bSet" aria-label="Configurações">⚙️</button></div>
+<div id="row">
 <div id="obj" class="box"></div>
-<canvas id="mini" width="224" height="224"></canvas>
+<canvas id="mini" width="224" height="224"></canvas></div></div>
 <div id="toast" aria-live="polite"></div>
 <div id="joy" aria-label="Controle de movimento"><div id="knob"></div></div>
-<div id="acts"><button id="bAct" class="p" hidden></button><button id="bCar">Entrar no veículo</button><button id="bCam">Câmera</button><button id="bPhone">📱 Celular</button><button id="bSet">⚙️ Configurações</button></div>
 <div id="climb" class="box" hidden></div>
 <form name="bugs" data-netlify="true" netlify-honeypot="site" hidden><input name="site"><input name="tipo"><textarea name="relato"></textarea><input name="tecnico"></form>
 <div id="saved" class="box" hidden></div>
@@ -523,7 +532,7 @@ function render(dt){
  rain.visible=wet;if(wet){for(let i=1;i<2400;i+=3){rp[i]-=28*dt;if(rp[i]<0)rp[i]+=30}rainGeo.attributes.position.needsUpdate=true;rain.position.set(px,0,pz)}
  const sx=Math.sin(yaw),cz=Math.cos(yaw);
  if(climb){cam.position.set(climb.x+7,4.6,climb.base+4.5);cam.lookAt(climb.x,3,climb.pz+1)}else if(first){const e=driving?2.7:1.85;cam.position.set(px+sx*(driving?1.2:.3),e,pz+cz*(driving?1.2:.3));cam.lookAt(px+sx*10,e-.5,pz+cz*10);if(!driving)me.visible=false}
- else{if(!driving)me.visible=true;const d=driving?12:7.5;cam.position.set(px-sx*d,driving?7:5,pz-cz*d);cam.lookAt(px,2,pz)}
+ else{if(!driving)me.visible=true;let d=driving?12:7.5;while(d>1.5&&solids.some(s=>Math.abs(px-sx*d-s.x)<s.hw+.3&&Math.abs(pz-cz*d-s.z)<s.hd+.3))d-=.5;const max=driving?12:7.5,k=max-d;if(!driving&&d<3)me.visible=false;cam.position.set(px-sx*d,(driving?7:5)-k*.35,pz-cz*d);cam.lookAt(px+sx*k,2+k*.12,pz+cz*k)}
  let t=null;if(target){if(target.t==="order"){const l=LOTS[target.lot];if(S.orders.some(o=>o.lot===target.lot))t=[l.x,l.z+5.5]}else if(S.faults[target.z])t=[ZONES[target.z].pole.x,ZONES[target.z].pole.z]}
  beacon.visible=!!t;if(t)beacon.position.set(t[0],15,t[1]);
  ren.render(scene,cam);
